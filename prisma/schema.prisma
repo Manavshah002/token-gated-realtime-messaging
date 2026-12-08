@@ -1,0 +1,78 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AccessPassKind {
+  OWNER
+  SUBSCRIPTION
+}
+
+model User {
+  id           String         @id @default(cuid())
+  email        String         @unique
+  passwordHash String
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  channels     Channel[]      @relation("ChannelCreator")
+  accessPasses AccessPass[]
+  messages     Message[]
+  notifications Notification[]
+}
+
+model Channel {
+  id          String       @id @default(cuid())
+  name        String
+  isPrivate   Boolean      @default(true)
+  creatorId   String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  creator     User         @relation("ChannelCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  accessPasses AccessPass[]
+  messages    Message[]
+
+  @@index([creatorId])
+}
+
+model AccessPass {
+  id        String          @id @default(cuid())
+  kind      AccessPassKind
+  active    Boolean         @default(true)
+  expiresAt DateTime?
+  createdAt DateTime        @default(now())
+  userId    String
+  channelId String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel   Channel         @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, channelId])
+  @@index([channelId, active])
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  content   String
+  createdAt DateTime @default(now())
+  channelId String
+  senderId  String
+  channel   Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  sender    User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([channelId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([senderId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  type      String
+  payload   Json
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+}
